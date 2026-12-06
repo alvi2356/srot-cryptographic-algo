@@ -1,0 +1,6 @@
+__pycache__/
+tests/crypto_cli
+data/raw/
+tests/hmac_cli
+tests/lcd_test
+tests/ctrl_cli

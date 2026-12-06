@@ -1,0 +1,4 @@
+run_id,node,role,algo,aes_impl,cpu_mhz,sketch_bytes,ctx_bytes,heap_total,free_heap,min_free_heap,cyc_ovh
+20261206T022003,car1,leader,SROT+AES128CTR,SW,240,1001936,192,332060,205172,180820,1
+20261206T022003,car2,follower,SROT,SW,240,997104,16,334908,221444,215004,1
+20261206T022003,car3,follower,AES128CTR,SW,240,997808,176,334732,221660,214964,1

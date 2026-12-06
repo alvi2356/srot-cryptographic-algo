@@ -1,0 +1,6 @@
+# Python 3.9+. collector.py itself needs only the standard library (pyserial only for --serial).
+pandas>=2.0
+numpy>=1.24
+matplotlib>=3.7
+pycryptodome>=3.20     # only for tests/test_crypto_host.py (independent AES reference)
+pyserial>=3.5          # optional: collector.py --serial

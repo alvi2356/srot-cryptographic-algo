@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SROT Convoy — Control &amp; Benchmark</title>
+<style>
+:root{
+  --bg:#f4f5f7; --card:#ffffff; --ink:#1b1f24; --mute:#667085; --line:#e3e6ea; --soft:#f0f2f5;
+  --srot:#2a6fdb; --aes:#e8590c; --good:#1a9a52; --bad:#d92d20; --warn:#b7791f; --accent:#2a6fdb;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#111418; --card:#1a1e24; --ink:#e8eaed; --mute:#98a2b3; --line:#2b313a; --soft:#222830;
+         --srot:#5b9bff; --aes:#ff8a4c; --good:#3ecf7a; --bad:#ff6b5e; --warn:#e6b450; --accent:#5b9bff; }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 20px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header h1{font-size:17px;margin:0;font-weight:650}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:3px 10px;border-radius:99px;background:var(--soft);color:var(--mute);white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mute);display:inline-block}
+.dot.on{background:var(--good);box-shadow:0 0 0 3px color-mix(in srgb,var(--good) 25%,transparent)} .dot.off{background:var(--bad)}
+#simBanner{display:none;background:var(--bad);color:#fff;text-align:center;padding:6px;font-weight:650;letter-spacing:.02em}
+main{max-width:1280px;margin:0 auto;padding:16px 20px 40px}
+.top{display:grid;grid-template-columns:minmax(300px,370px) 1fr;gap:16px;align-items:start}
+@media(max-width:900px){.top{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h2{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute);margin:0 0 12px;font-weight:650}
+.row{display:flex;align-items:center;gap:10px;margin:10px 0;flex-wrap:wrap}
+.row label{color:var(--mute);min-width:74px;font-size:13px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--soft);color:var(--ink);padding:7px 14px;cursor:pointer;font-size:13px}
+.seg button.act{background:var(--accent);color:#fff;font-weight:650}
+.pad{display:grid;grid-template-columns:repeat(3,72px);grid-template-rows:repeat(3,58px);gap:8px;justify-content:center;margin:14px 0}
+.pad button{border:1px solid var(--line);border-radius:12px;background:var(--soft);color:var(--ink);font-size:24px;cursor:pointer;touch-action:none;user-select:none}
+.pad button:hover{border-color:var(--accent)} .pad button.act{background:var(--accent);color:#fff;border-color:var(--accent)}
+.pad .stop{background:color-mix(in srgb,var(--bad) 16%,var(--soft));color:var(--bad)}
+.estop{width:100%;padding:12px;border:0;border-radius:10px;background:var(--bad);color:#fff;font-weight:700;font-size:15px;cursor:pointer;letter-spacing:.04em}
+.estop:active{filter:brightness(.9)}
+input[type=range]{flex:1;min-width:120px;accent-color:var(--accent)}
+select{padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.sw{position:relative;width:42px;height:24px;display:inline-block}.sw input{opacity:0;width:0;height:0}
+.sw span{position:absolute;inset:0;background:var(--line);border-radius:99px;transition:.15s;cursor:pointer}
+.sw span:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.15s}
+.sw input:checked+span{background:var(--good)}.sw input:checked+span:before{transform:translateX(18px)}
+.state{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 12px;font-size:12px;background:var(--soft);border-radius:8px;padding:10px;margin-top:6px}
+.state b{color:var(--ink)} .state span{color:var(--mute)}
+.log{font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--mute);background:var(--soft);border-radius:8px;padding:8px 10px;min-height:68px;margin-top:10px;white-space:pre-wrap}
+.warn{display:none;background:color-mix(in srgb,var(--warn) 18%,var(--card));border:1px solid var(--warn);border-radius:8px;padding:8px 10px;font-size:12px;margin-bottom:10px}
+.cars{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px}
+.car{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--card)}
+.car.off{opacity:.55}
+.car .hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:2px}
+.car .nm{font-weight:650;font-size:15px}.car .rl{font-size:12px;color:var(--mute)}
+.car .big{font-size:34px;text-align:center;margin:8px 0 2px;line-height:1}
+.car .cmd{text-align:center;font-size:12px;color:var(--mute);margin-bottom:10px;letter-spacing:.06em}
+.kv{display:grid;grid-template-columns:1fr auto;gap:3px 8px;font-size:12.5px}.kv span{color:var(--mute)}.kv b{font-weight:600;text-align:right}
+.bars{display:inline-flex;gap:2px;align-items:flex-end;height:14px;margin-right:6px;vertical-align:middle}
+.bars i{width:4px;background:var(--line);border-radius:1px}.bars i.on{background:var(--good)}
+.tag{font-size:11px;padding:1px 7px;border-radius:99px;font-weight:650}
+.tag.srot{background:color-mix(in srgb,var(--srot) 18%,transparent);color:var(--srot)}
+.tag.aes{background:color-mix(in srgb,var(--aes) 18%,transparent);color:var(--aes)}
+.sect{margin-top:16px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mute);font-weight:600;font-size:12px}
+th.s{color:var(--srot)}th.a{color:var(--aes)}
+td.win{font-weight:700}
+td.winS{color:var(--srot)}td.winA{color:var(--aes)}
+.unit{color:var(--mute);font-size:11px;margin-left:3px;font-weight:400}
+.scroll{overflow-x:auto}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px}
+@media(max-width:760px){.charts{grid-template-columns:1fr}}
+.chart h3{margin:0 0 4px;font-size:13px;font-weight:600}
+canvas{width:100%;height:170px;display:block}
+.leg{display:flex;gap:14px;font-size:12px;color:var(--mute);margin-top:4px}
+.leg i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.foot{color:var(--mute);font-size:12px;margin-top:18px;line-height:1.6}
+</style>
+</head>
+<body>
+<div id="simBanner">SIMULATED DATA — these are not measurements from real cars</div>
+<header>
+  <h1>SROT convoy</h1>
+  <span class="chip"><span class="dot" id="dDash"></span><span id="tDash">connecting…</span></span>
+  <span class="chip"><span class="dot" id="dLeader"></span><span id="tLeader">leader: —</span></span>
+  <span class="chip" id="tRun">run —</span>
+  <span class="chip" id="tCount">0 events</span>
+</header>
+
+<main>
+<div class="top">
+
+  <!-- ================= CONTROL PANEL ================= -->
+  <section class="card" id="ctl">
+    <h2>Control panel — car 1 (leader)</h2>
+    <div class="warn" id="ctlWarn">Leader is not reporting. Commands are sent but there is no confirmation. Is the PC on the “Rolling” Wi-Fi and the leader powered?</div>
+
+    <div class="row"><label>Mode</label>
+      <div class="seg" id="modeSeg"><button data-m="0">AUTO</button><button data-m="1">MANUAL</button></div>
+    </div>
+    <div style="font-size:12px;color:var(--mute);margin-top:-4px">AUTO = leader follows its 5-second plan. Any drive button switches to MANUAL.</div>
+
+    <div class="pad" id="pad">
+      <span></span><button data-c="1" aria-label="Forward">▲</button><span></span>
+      <button data-c="3" aria-label="Left">◀</button><button class="stop" data-c="0" aria-label="Stop">■</button><button data-c="4" aria-label="Right">▶</button>
+      <span></span><button data-c="2" aria-label="Backward">▼</button><span></span>
+    </div>
+    <div class="row" style="justify-content:center;margin-top:-4px">
+      <label style="min-width:0"><input type="checkbox" id="latch"> latch (keep driving until ■)</label>
+    </div>
+    <div style="font-size:12px;color:var(--mute);text-align:center">Hold a button, or use arrow keys / WASD. Space = stop.<br>Safety: the leader stops by itself if this page stops sending keep-alives.</div>
+
+    <div class="row" style="margin-top:14px"><label>Speed</label>
+      <input type="range" id="speed" min="0" max="255" value="180"><b id="speedV" style="min-width:34px;text-align:right">180</b></div>
+    <div class="row"><label>Send rate</label>
+      <select id="rate"><option>5</option><option selected>10</option><option>20</option><option>50</option></select><span style="color:var(--mute)">packets/s per algorithm</span></div>
+    <div class="row"><label>Traffic</label>
+      <label class="sw"><input type="checkbox" id="txOn" checked><span></span></label><span id="txLbl" style="color:var(--mute)">benchmark traffic ON</span></div>
+
+    <button class="estop" id="estop">EMERGENCY STOP</button>
+
+    <div class="state" id="state"></div>
+    <div class="log" id="log">ready</div>
+  </section>
+
+  <!-- ================= CARS ================= -->
+  <section>
+    <div class="cars" id="cars"></div>
+    <div class="card sect" id="benchCard">
+      <h2>Benchmark — SROT vs AES-128-CTR (live, rolling window)</h2>
+      <div class="scroll"><table id="cmp"></table></div>
+    </div>
+  </section>
+</div>
+
+<div class="card sect"><h2>Live charts</h2>
+  <div class="charts">
+    <div class="chart"><h3>Encrypt time per packet (µs, median of last 40)</h3><canvas id="c1"></canvas></div>
+    <div class="chart"><h3>Decrypt time per packet (µs)</h3><canvas id="c2"></canvas></div>
+    <div class="chart"><h3>Round-trip time (ms)</h3><canvas id="c3"></canvas></div>
+    <div class="chart"><h3>Goodput (bytes/s, accepted payload)</h3><canvas id="c4"></canvas></div>
+  </div>
+  <div class="leg"><span><i style="background:var(--srot)"></i>SROT</span><span><i style="background:var(--aes)"></i>AES-128-CTR</span></div>
+</div>
+
+<div class="card sect"><h2>By payload size</h2><div class="scroll"><table id="pay"></table></div></div>
+
+<div class="foot" id="foot"></div>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const COLORS = () => { const s = getComputedStyle(document.documentElement); return {srot: s.getPropertyValue('--srot').trim(), aes: s.getPropertyValue('--aes').trim(), line: s.getPropertyValue('--line').trim(), mute: s.getPropertyValue('--mute').trim()}; };
+const fmt = (v, d = 1) => (v === null || v === undefined || Number.isNaN(v)) ? '—' : Number(v).toLocaleString(undefined, {minimumFractionDigits: d, maximumFractionDigits: d});
+const GLYPH = {FWD: '▲', BACK: '▼', LEFT: '◀', RIGHT: '▶', STOP: '■'};
+let S = null, lastGood = 0;
+
+/* ---------------- polling ---------------- */
+async function poll() {
+  try {
+    const r = await fetch('/api/state', {cache: 'no-store'});
+    S = await r.json(); lastGood = Date.now();
+    render();
+  } catch (e) { /* shown by the connection chip */ }
+  const ok = Date.now() - lastGood < 3000;
+  $('dDash').className = 'dot ' + (ok ? 'on' : 'off');
+  $('tDash').textContent = ok ? 'dashboard connected' : 'dashboard offline';
+}
+setInterval(poll, 500); poll();
+
+/* ---------------- control ---------------- */
+function log(m) { const L = $('log'); const t = new Date().toLocaleTimeString(); L.textContent = (t + '  ' + m + '\n' + L.textContent).split('\n').slice(0, 6).join('\n'); }
+async function send(verb, arg = 0, quiet = false) {
+  try {
+    const r = await fetch('/api/control', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Requested-With': 'srot-ui'}, body: JSON.stringify({verb, arg})});
+    const j = await r.json();
+    if (!quiet || !j.ok) log(j.ok ? `sent ${verb} ${arg}` : `✗ ${j.error}`);
+    return j.ok;
+  } catch (e) { log('✗ dashboard unreachable'); return false; }
+}
+let driveTimer = null, driveCmd = null, activeBtn = null;
+function setActive(btn) { document.querySelectorAll('#pad button').forEach(b => b.classList.toggle('act', b === btn && btn)); }
+function startDrive(cmd, btn) {
+  if (cmd === 0) { endDrive(true); return; }
+  clearInterval(driveTimer); driveCmd = cmd; activeBtn = btn; setActive(btn);
+  send('DRIVE', cmd);
+  driveTimer = setInterval(() => send('DRIVE', driveCmd, true), 250);          // keep-alive: the leader stops if these stop
+}
+function endDrive(force) {
+  if (!force && $('latch').checked) return;
+  clearInterval(driveTimer); driveTimer = null; driveCmd = null; activeBtn = null; setActive(null);
+  send('STOP', 0);
+}
+document.querySelectorAll('#pad button').forEach(b => {
+  const c = Number(b.dataset.c);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); startDrive(c, b); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => b.addEventListener(ev, () => { if (activeBtn === b && c !== 0) endDrive(false); }));
+});
+const KEYS = {ArrowUp: 1, w: 1, W: 1, ArrowDown: 2, s: 2, S: 2, ArrowLeft: 3, a: 3, A: 3, ArrowRight: 4, d: 4, D: 4};
+const held = [];
+window.addEventListener('keydown', e => {
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName) && e.key !== ' ') return;
+  if (e.key === ' ') { e.preventDefault(); endDrive(true); return; }
+  const c = KEYS[e.key]; if (!c || e.repeat) return;
+  e.preventDefault(); held.push(c); startDrive(c, document.querySelector(`#pad button[data-c="${c}"]`));
+});
+window.addEventListener('keyup', e => {
+  const c = KEYS[e.key]; if (!c) return;
+  const i = held.lastIndexOf(c); if (i >= 0) held.splice(i, 1);
+  if (held.length) startDrive(held[held.length - 1], document.querySelector(`#pad button[data-c="${held[held.length - 1]}"]`)); else endDrive(false);
+});
+window.addEventListener('blur', () => { if (driveTimer && !$('latch').checked) endDrive(true); });
+document.querySelectorAll('#modeSeg button').forEach(b => b.addEventListener('click', () => send('MODE', Number(b.dataset.m))));
+let speedT = null;
+$('speed').addEventListener('input', e => { $('speedV').textContent = e.target.value; clearTimeout(speedT); speedT = setTimeout(() => send('SPEED', Number(e.target.value)), 150); });
+$('rate').addEventListener('change', e => send('RATE', Number(e.target.value)));
+$('txOn').addEventListener('change', e => send('TX', e.target.checked ? 1 : 0));
+$('estop').addEventListener('click', async () => { endDrive(true); for (let i = 0; i < 3; i++) { await send('STOP', 0, true); await new Promise(r => setTimeout(r, 70)); } log('EMERGENCY STOP sent (x3)'); });
+
+/* ---------------- rendering ---------------- */
+function renderControl() {
+  const c = S.leader_ctl || {}, fresh = c.age !== undefined && c.age < 6;
+  $('ctlWarn').style.display = fresh ? 'none' : 'block';
+  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('act', fresh && (b.dataset.m === '1') === (c.mode === 'MANUAL')));
+  if (fresh && document.activeElement !== $('speed')) { $('speed').value = c.speed; $('speedV').textContent = c.speed; }
+  if (fresh && document.activeElement !== $('rate')) $('rate').value = String(c.tx_hz);
+  if (fresh && document.activeElement !== $('txOn')) $('txOn').checked = !!c.tx_on;
+  $('txLbl').textContent = 'benchmark traffic ' + ((!fresh || c.tx_on) ? 'ON' : 'OFF (followers will failsafe-stop)');
+  $('state').innerHTML = fresh
+    ? `<span>mode</span><b>${c.mode}</b><span>command</span><b>${c.cmd}</b><span>speed</span><b>${c.speed}/255</b><span>send rate</span><b>${c.tx_hz} Hz</b>` +
+      `<span>last result</span><b style="color:${c.last === 'OK' || c.last === 'BOOT' ? 'inherit' : 'var(--bad)'}">${c.last}</b><span>accepted / rejected</span><b>${c.ok} / ${c.rej}</b>`
+    : '<span>no state from leader yet</span><b></b>';
+}
+
+function bars(rssi) {
+  const q = rssi === null || rssi === undefined ? 0 : rssi > -55 ? 4 : rssi > -65 ? 3 : rssi > -75 ? 2 : rssi > -85 ? 1 : 0;
+  return '<span class="bars">' + [5, 8, 11, 14].map((h, i) => `<i class="${i < q ? 'on' : ''}" style="height:${h}px"></i>`).join('') + '</span>';
+}
+function renderCars() {
+  const want = ['car1', 'car2', 'car3'];
+  const byNode = Object.fromEntries(S.cars.map(c => [c.node, c]));
+  $('cars').innerHTML = want.map(n => {
+    const c = byNode[n] || {node: n, online: false, role: n === 'car1' ? 'leader' : 'follower'};
+    const lead = c.role === 'leader';
+    const tag = lead ? '<span class="tag srot">SROT</span> <span class="tag aes">AES</span>' : (c.algo === 'SROT' ? '<span class="tag srot">SROT</span>' : c.algo ? '<span class="tag aes">AES-128-CTR</span>' : '');
+    const kb = v => v ? fmt(v / 1024, 0) + ' KB' : '—';
+    const rows = lead
+      ? [['packets sent SROT / AES', `${fmt(c.tx_srot, 0)} / ${fmt(c.tx_aes, 0)}`], ['ACKs SROT / AES', `${fmt(c.ack_srot, 0)} / ${fmt(c.ack_aes, 0)}`], ['Wi-Fi stations', fmt(c.stations, 0)]]
+      : [['signal', `${bars(c.rssi)}${c.rssi ?? '—'} dBm`], ['received OK', fmt(c.rx_ok, 0)], ['lost (gap)', fmt(c.lost_gap, 0)],
+         ['rejected (MAC/replay)', fmt((c.auth_fail || 0) + (c.replay || 0) + (c.bad_pt || 0), 0)]];
+    rows.push(['firmware size', kb(c.sketch_bytes)], ['cipher state RAM', c.ctx_bytes ? c.ctx_bytes + ' B' : '—'], ['free heap', kb(c.free_heap)], ['CPU', c.cpu_mhz ? c.cpu_mhz + ' MHz' : '—']);
+    return `<div class="car ${c.online ? '' : 'off'}">
+      <div class="hd"><span class="nm"><span class="dot ${c.online ? 'on' : 'off'}"></span> Car ${n.slice(3)}</span><span class="rl">${lead ? 'leader' : 'follower'}</span></div>
+      <div>${tag}</div>
+      <div class="big">${GLYPH[c.cmd] || '·'}</div><div class="cmd">${c.cmd || (c.online ? 'idle' : 'offline')}</div>
+      <div class="kv">${rows.map(r => `<span>${r[0]}</span><b>${r[1]}</b>`).join('')}</div></div>`;
+  }).join('');
+  const L = byNode.car1;
+  $('dLeader').className = 'dot ' + (L && L.online ? 'on' : 'off');
+  $('tLeader').textContent = 'leader: ' + (L && L.online ? 'online' : 'no data');
+}
+
+const ROWS = [
+  ['Encrypt time (median)', b => b.enc_us.med, 'µs', 'low', 1],
+  ['Encrypt time (95th pct)', b => b.enc_us.p95, 'µs', 'low', 1],
+  ['↳ per-packet setup (part of encrypt)', b => b.setup_us.med, 'µs', 'low', 1],
+  ['Decrypt time (median)', b => b.dec_us.med, 'µs', 'low', 1],
+  ['MAC time (identical HMAC)', b => b.mac_us.med, 'µs', 'none', 1],
+  ['Cipher throughput', b => b.enc_mbps.med, 'Mbit/s', 'high', 2],
+  ['Round-trip time (median)', b => b.rtt_ms.med, 'ms', 'low', 2],
+  ['Round-trip time (95th pct)', b => b.rtt_ms.p95, 'ms', 'low', 2],
+  ['One-way latency (estimate)', b => b.oneway_ms.med, 'ms', 'low', 2],
+  ['ACK ratio', b => b.ack_pct, '%', 'high', 1],
+  ['Packet loss (gap-based)', b => b.loss_pct, '%', 'low', 2],
+  ['Goodput (last 10 s)', b => b.goodput_Bps, 'B/s', 'high', 0],
+  ['Frames rejected', b => b.rejected, '', 'low', 0],
+  ['Energy per packet (estimate)', b => b.energy_uJ.med, 'µJ', 'low', 2],
+  ['Firmware size', b => b.sketch_bytes ? b.sketch_bytes / 1024 : null, 'KB', 'low', 0],
+  ['Cipher state in RAM', b => b.ctx_bytes, 'B', 'low', 0],
+  ['Packets in window (tx / rx)', b => null, '', 'none', 0],
+];
+function renderBench() {
+  const A = S.bench.SROT, B = S.bench.AES128CTR;
+  let h = '<tr><th>Metric</th><th class="s">SROT</th><th class="a">AES-128-CTR</th><th>Better</th></tr>';
+  for (const [name, f, unit, dir, d] of ROWS) {
+    let va = f(A), vb = f(B), cellA = fmt(va, d), cellB = fmt(vb, d), better = '', wa = '', wb = '';
+    if (name.startsWith('Packets in window')) { cellA = `${A.n_tx} / ${A.n_rx}`; cellB = `${B.n_tx} / ${B.n_rx}`; }
+    else if (dir !== 'none' && va !== null && vb !== null && !Number.isNaN(va) && !Number.isNaN(vb)) {
+      const lo = Math.min(Math.abs(va), Math.abs(vb)), hi = Math.max(Math.abs(va), Math.abs(vb));
+      if (hi > 0 && (hi - lo) / hi > 0.02) {
+        const aWins = dir === 'low' ? va < vb : va > vb;
+        const ratio = lo > 0 ? hi / lo : null;
+        better = (aWins ? 'SROT' : 'AES') + (ratio && ratio < 1000 ? ` ×${fmt(ratio, ratio >= 10 ? 0 : 2)}` : '');
+        wa = aWins ? 'win winS' : ''; wb = aWins ? '' : 'win winA';
+      } else better = 'tie';
+    }
+    h += `<tr><td>${name}</td><td class="${wa}">${cellA}<span class="unit">${unit}</span></td><td class="${wb}">${cellB}<span class="unit">${unit}</span></td><td style="color:var(--mute)">${better}</td></tr>`;
+  }
+  $('cmp').innerHTML = h;
+}
+
+function renderPayload() {
+  const sizes = [...new Set([...Object.keys(S.payload.SROT), ...Object.keys(S.payload.AES128CTR)].map(Number))].sort((a, b) => a - b);
+  if (!sizes.length) { $('pay').innerHTML = '<tr><td>waiting for packets…</td></tr>'; return; }
+  const row = (label, cls, algo, key) => `<tr><td class="${cls}">${label}</td>${sizes.map(s => `<td>${fmt((S.payload[algo][s] || {})[key], 1)}</td>`).join('')}</tr>`;
+  $('pay').innerHTML = '<tr><th>median µs  ·  payload (bytes) →</th>' + sizes.map(s => `<th>${s}</th>`).join('') + '</tr>' +
+    row('SROT encrypt', 'win winS', 'SROT', 'enc_us') + row('AES encrypt', 'win winA', 'AES128CTR', 'enc_us') +
+    row('SROT decrypt', 'win winS', 'SROT', 'dec_us') + row('AES decrypt', 'win winA', 'AES128CTR', 'dec_us');
+}
+
+function drawChart(canvas, series) {
+  const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const ctx = canvas.getContext && canvas.getContext('2d'); if (!ctx) return;
+  ctx.scale(dpr, dpr);
+  const col = COLORS(), pad = {l: 46, r: 8, t: 8, b: 20};
+  const pts = S.series; if (pts.length < 2) { ctx.fillStyle = col.mute; ctx.font = '12px system-ui'; ctx.fillText('waiting for data…', pad.l, h / 2); return; }
+  const t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+  let lo = Infinity, hi = -Infinity;
+  for (const s of series) for (const p of pts) { const v = p[s.key]; if (v !== null && v !== undefined) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
+  if (!isFinite(lo)) { ctx.fillStyle = col.mute; ctx.font = '12px system-ui'; ctx.fillText('no values yet', pad.l, h / 2); return; }
+  if (hi - lo < 1e-9) { hi += 1; lo = Math.max(0, lo - 1); }
+  const span = hi - lo; lo = Math.max(0, lo - span * .1); hi += span * .1;
+  const X = t => pad.l + (t - t0) / Math.max(1, t1 - t0) * (w - pad.l - pad.r), Y = v => pad.t + (1 - (v - lo) / (hi - lo)) * (h - pad.t - pad.b);
+  ctx.strokeStyle = col.line; ctx.fillStyle = col.mute; ctx.font = '11px system-ui'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) { const v = lo + (hi - lo) * i / 4, y = Y(v); ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke(); ctx.fillText(fmt(v, hi > 100 ? 0 : 1), 4, y + 4); }
+  ctx.fillText('−' + Math.round(t1 - t0) + ' s', pad.l, h - 5); ctx.fillText('now', w - pad.r - 22, h - 5);
+  for (const s of series) {
+    ctx.strokeStyle = col[s.color]; ctx.lineWidth = 2; ctx.beginPath(); let pen = false;
+    for (const p of pts) { const v = p[s.key]; if (v === null || v === undefined) { pen = false; continue; } const x = X(p.t), y = Y(v); if (pen) ctx.lineTo(x, y); else { ctx.moveTo(x, y); pen = true; } }
+    ctx.stroke();
+  }
+}
+function renderCharts() {
+  drawChart($('c1'), [{key: 'enc_srot', color: 'srot'}, {key: 'enc_aes', color: 'aes'}]);
+  drawChart($('c2'), [{key: 'dec_srot', color: 'srot'}, {key: 'dec_aes', color: 'aes'}]);
+  drawChart($('c3'), [{key: 'rtt_srot', color: 'srot'}, {key: 'rtt_aes', color: 'aes'}]);
+  drawChart($('c4'), [{key: 'gp_srot', color: 'srot'}, {key: 'gp_aes', color: 'aes'}]);
+}
+
+function render() {
+  $('simBanner').style.display = S.sim ? 'block' : 'none';
+  $('tRun').textContent = 'run ' + S.run_id + (S.note ? ' · ' + S.note : '');
+  const n = Object.values(S.counts).reduce((a, b) => a + b, 0);
+  $('tCount').textContent = n.toLocaleString() + ' events';
+  renderControl(); renderCars(); renderBench(); renderPayload(); renderCharts();
+  $('foot').innerHTML = `Live numbers use the last ${S.window} packets per algorithm; the complete record is being written to the CSV files (run ${S.run_id}). ` +
+    `Encrypt time is measured on the leader, decrypt time on each follower (different boards). Round-trip time is measured on the leader's own clock; one-way latency is an estimate (RTT − follower processing)/2. ` +
+    `Energy is an <b>estimate</b> (${fmt(S.energy_mw, 0)} mW CPU-active assumption × time), not a measurement. Loss counts gaps in the follower's sequence numbers.`;
+}
+</script>
+</body>
+</html>
